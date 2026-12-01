@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum AppTheme {
-    static let accent = Color(
+   static let accent = Color(red: 0.04, green: 0.52, blue: 1.00)(
         uiColor: UIColor { traits in
             traits.userInterfaceStyle == .dark
                 ? UIColor(red: 1.00, green: 0.64, blue: 0.42, alpha: 1.00)
                 : UIColor(red: 0.85, green: 0.42, blue: 0.20, alpha: 1.00)
         }
     )
-    static let pageBackground = Color(uiColor: .systemBackground)
+    static let pageBackground = static let pageBackground = Color(red: 0.02, green: 0.04, blue: 0.09)
     static let consoleBackground = Color(uiColor: .secondarySystemBackground)
     static let pageInset: CGFloat = 16
     static let rowIconSize: CGFloat = 17
