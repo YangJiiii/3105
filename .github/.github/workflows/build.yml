@@ -1,0 +1,18 @@
+name: build
+on: [workflow_dispatch]
+jobs:
+  b:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          xcodebuild -project ThreeOneOSFive.xcodeproj -scheme 3105 \
+            -sdk iphoneos -configuration Release -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app out/Payload/
+          cd out && zip -qry app.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: {name: ipa, path: out/app.ipa}
