@@ -1,7 +1,10 @@
 import Foundation
 
 enum DevicePatchService {
-    static func apply(\n        project: PatchProject,\n        progress: ((Int, Int) -> Void)? = nil\n    ) throws -> PatchTransactionReceipt {
+    static func apply(
+        project: PatchProject,
+        progress: ((Int, Int) -> Void)? = nil
+    ) throws -> PatchTransactionReceipt {
         let bundleIDs = orderedBundleIdentifiers(in: project)
         return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
             try PatchTransaction.apply(
