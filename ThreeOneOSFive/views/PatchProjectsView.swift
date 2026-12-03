@@ -665,7 +665,9 @@ private struct PatchProjectDetailView: View {
     @State private var restoreChangedPaths: [String] = []
     @State private var isWorking = false
     @State private var actionAlert: PatchStoreAlert?
-    @State private var shareRequest: PatchShareRequest?\n    @State private var autoApplyEnabled = false\n    @State private var autoApplyMode: PatchAutoApplyMode = .safe
+    @State private var shareRequest: PatchShareRequest?
+    @State private var autoApplyEnabled = false
+    @State private var autoApplyMode: PatchAutoApplyMode = .safe
 
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
