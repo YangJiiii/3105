@@ -89,6 +89,7 @@ struct ThreeOneOSFiveApp: App {
             .onChange(of: scenePhase) { phase in
                 guard phase == .active, !showOnboarding else { return }
                 appState.detectSupport()
+                patchStore.runAutomaticPatchChecks()
             }
             .onOpenURL { url in
                 patchDraftCoordinator.presentImport(url)
