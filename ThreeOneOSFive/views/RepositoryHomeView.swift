@@ -4,6 +4,7 @@ struct RepositoryHomeView: View {
     @Environment(\.appLanguage) private var language
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @EnvironmentObject private var store: PackageRepositoryStore
+    @EnvironmentObject private var patchStore: PatchProjectStore
     @State private var feed: [RepositoryPackageRecord] = []
 
     let onOpenSettings: () -> Void
@@ -13,6 +14,9 @@ struct RepositoryHomeView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 28) {
+                    if !patchStore.autoApplyStatuses.isEmpty {
+                        automaticPatchSection
+                    }
                     if feed.isEmpty {
                         emptyContent
                     } else {
@@ -52,6 +56,54 @@ struct RepositoryHomeView: View {
             }
             .onChange(of: store.packages) { _ in
                 rebuildFeed()
+            }
+            .alert(item: $patchStore.autoApplyRetryRequest) { request in
+                Alert(
+                    title: Text(language.text("patch.auto_apply_failed_title")),
+                    message: Text(language.text(
+                        "patch.auto_apply_failed_message",
+                        request.projectName,
+                        request.message
+                    )),
+                    primaryButton: .default(Text(language.text("patch.auto_apply_retry"))) {
+                        patchStore.retryAutomaticPatch(projectID: request.projectID)
+                    },
+                    secondaryButton: .cancel(Text(language.text("common.cancel")))
+                )
+            }
+        }
+    }
+
+    private var automaticPatchSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeader("patch.auto_apply_home_title")
+            ForEach(patchStore.autoApplyStatuses) { status in
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(status.projectName)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    HStack {
+                        Text(language.text(status.state.localizationKey))
+                            .font(.caption)
+                            .foregroundStyle(status.state == .failed ? .red : .secondary)
+                        Spacer()
+                        Text("\(Int(status.progress * 100))%")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: status.progress)
+                        .tint(status.state == .failed ? .red : AppTheme.accent)
+                    if status.state == .failed, let message = status.message {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
         }
     }
@@ -548,6 +600,17 @@ private struct RepositoryCardButtonStyle: ButtonStyle {
                 reduceMotion ? nil : .easeOut(duration: 0.12),
                 value: configuration.isPressed
             )
+    }
+}
+
+private extension PatchAutoApplyDisplayState {
+    var localizationKey: String {
+        switch self {
+        case .checking: return "patch.auto_apply_checking"
+        case .applying: return "patch.auto_apply_applying"
+        case .applied: return "patch.auto_apply_applied"
+        case .failed: return "patch.auto_apply_failed"
+        }
     }
 }
 
