@@ -27,6 +27,8 @@ final class PatchProjectStore: ObservableObject {
     @Published var passwordRequest: PatchPasswordRequest?
     @Published var alert: PatchStoreAlert?
     @Published var unlockErrorKey: String?
+    @Published private(set) var autoApplyStatuses: [PatchAutoApplyStatus] = []
+    @Published var autoApplyRetryRequest: PatchAutoApplyRetryRequest?
 
     private struct PendingUnlock {
         let data: Data
@@ -36,6 +38,8 @@ final class PatchProjectStore: ObservableObject {
     }
 
     private var pendingUnlock: PendingUnlock?
+    private var automaticCheckRunning = false
+    private var lastAutomaticCheckAt: Date?
 
     init() {
         isBusy = true
@@ -52,6 +56,215 @@ final class PatchProjectStore: ObservableObject {
     private func finishInitialLoad(_ loadedItems: [PatchLibraryItem]) {
         items = loadedItems
         isBusy = false
+        runAutomaticPatchChecks()
+    }
+
+    func runAutomaticPatchChecks() {
+        guard !automaticCheckRunning else { return }
+        if let lastAutomaticCheckAt,
+           Date().timeIntervalSince(lastAutomaticCheckAt) < 3 {
+            return
+        }
+        let enabledItems = items.filter {
+            PatchAutoApplyPreferences.isEnabled(for: $0.id)
+        }
+        guard !enabledItems.isEmpty else {
+            autoApplyStatuses = []
+            return
+        }
+
+        automaticCheckRunning = true
+        lastAutomaticCheckAt = Date()
+        autoApplyStatuses = enabledItems.map {
+            PatchAutoApplyStatus(
+                projectID: $0.id,
+                projectName: $0.project?.name ?? $0.packageURL.deletingPathExtension().lastPathComponent,
+                state: .checking,
+                progress: 0,
+                message: nil
+            )
+        }
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            for item in enabledItems {
+                let projectName = item.project?.name
+                    ?? item.packageURL.deletingPathExtension().lastPathComponent
+                guard let baseProject = item.project else {
+                    await self?.finishAutomaticPatch(
+                        projectID: item.id,
+                        projectName: projectName,
+                        message: "This patch is locked or its contents are unavailable."
+                    )
+                    continue
+                }
+
+                do {
+                    let project = item.summary.schemaVersion >= 2 && item.canInspectContents
+                        ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
+                        : baseProject
+
+                    if let receipt = DevicePatchService.latestReceipt(projectID: item.id) {
+                        let inspection = try DevicePatchService.inspectAutoApply(receipt: receipt)
+                        guard inspection.needsReapply else {
+                            await self?.setAutomaticPatchStatus(
+                                projectID: item.id,
+                                state: .applied,
+                                progress: 1,
+                                message: nil
+                            )
+                            continue
+                        }
+
+                        if PatchAutoApplyPreferences.mode(for: item.id) == .safe,
+                           inspection.hasUnexpectedChanges {
+                            await self?.finishAutomaticPatch(
+                                projectID: item.id,
+                                projectName: projectName,
+                                message: "Target files contain changes that match neither the original backup nor the patch."
+                            )
+                            continue
+                        }
+
+                        await self?.setAutomaticPatchStatus(
+                            projectID: item.id,
+                            state: .applying,
+                            progress: 0,
+                            message: nil
+                        )
+                        try DevicePatchService.resetToAppliedState(
+                            receipt: receipt,
+                            project: project,
+                            progress: { index, total in
+                                let value = total > 0 ? Double(index + 1) / Double(total) : 1
+                                Task { @MainActor [weak self] in
+                                    self?.setAutomaticPatchStatus(
+                                        projectID: item.id,
+                                        state: .applying,
+                                        progress: value,
+                                        message: nil
+                                    )
+                                }
+                            }
+                        )
+                    } else {
+                        await self?.setAutomaticPatchStatus(
+                            projectID: item.id,
+                            state: .applying,
+                            progress: 0,
+                            message: nil
+                        )
+                        _ = try DevicePatchService.apply(
+                            project: project,
+                            progress: { index, total in
+                                let value = total > 0 ? Double(index + 1) / Double(total) : 1
+                                Task { @MainActor [weak self] in
+                                    self?.setAutomaticPatchStatus(
+                                        projectID: item.id,
+                                        state: .applying,
+                                        progress: value,
+                                        message: nil
+                                    )
+                                }
+                            }
+                        )
+                    }
+
+                    await self?.setAutomaticPatchStatus(
+                        projectID: item.id,
+                        state: .applied,
+                        progress: 1,
+                        message: nil
+                    )
+                } catch {
+                    await self?.finishAutomaticPatch(
+                        projectID: item.id,
+                        projectName: projectName,
+                        message: error.localizedDescription
+                    )
+                }
+            }
+            await self?.finishAutomaticPatchChecks()
+        }
+    }
+
+    func retryAutomaticPatch(projectID: UUID) {
+        guard !automaticCheckRunning,
+              let item = items.first(where: { $0.id == projectID }),
+              let baseProject = item.project else { return }
+
+        automaticCheckRunning = true
+        let projectName = baseProject.name
+        autoApplyRetryRequest = nil
+        setAutomaticPatchStatus(
+            projectID: projectID,
+            state: .applying,
+            progress: 0,
+            message: nil
+        )
+
+        Task.detached(priority: .userInitiated) { [weak self] in
+            do {
+                let project = item.summary.schemaVersion >= 2 && item.canInspectContents
+                    ? try PatchProjectLibrary.synchronizeWorkspace(item: item)
+                    : baseProject
+                if let receipt = DevicePatchService.latestReceipt(projectID: projectID) {
+                    // Explicit user approval allows replacing changed targets: restore the
+                    // recorded original backup, then create a fresh patch transaction.
+                    try DevicePatchService.restore(receipt: receipt, allowChangedTargets: true)
+                }
+                _ = try DevicePatchService.apply(project: project)
+                await self?.setAutomaticPatchStatus(
+                    projectID: projectID,
+                    state: .applied,
+                    progress: 1,
+                    message: nil
+                )
+            } catch {
+                await self?.finishAutomaticPatch(
+                    projectID: projectID,
+                    projectName: projectName,
+                    message: error.localizedDescription
+                )
+            }
+            await self?.finishAutomaticPatchChecks()
+        }
+    }
+
+    private func setAutomaticPatchStatus(
+        projectID: UUID,
+        state: PatchAutoApplyDisplayState,
+        progress: Double,
+        message: String?
+    ) {
+        guard let index = autoApplyStatuses.firstIndex(where: { $0.projectID == projectID }) else {
+            return
+        }
+        autoApplyStatuses[index].state = state
+        autoApplyStatuses[index].progress = min(max(progress, 0), 1)
+        autoApplyStatuses[index].message = message
+    }
+
+    private func finishAutomaticPatch(
+        projectID: UUID,
+        projectName: String,
+        message: String
+    ) {
+        setAutomaticPatchStatus(
+            projectID: projectID,
+            state: .failed,
+            progress: 0,
+            message: message
+        )
+        autoApplyRetryRequest = PatchAutoApplyRetryRequest(
+            projectID: projectID,
+            projectName: projectName,
+            message: message
+        )
+    }
+
+    private func finishAutomaticPatchChecks() {
+        automaticCheckRunning = false
+        reload()
     }
 
     func create(project: PatchProject, password: String?) {
