@@ -163,6 +163,31 @@ struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
     let state: PatchAutoApplyTargetState
 }
 
+enum PatchAutoApplyDisplayState: String {
+    case checking
+    case applying
+    case applied
+    case failed
+}
+
+struct PatchAutoApplyStatus: Equatable, Identifiable {
+    let projectID: UUID
+    let projectName: String
+    var state: PatchAutoApplyDisplayState
+    var progress: Double
+    var message: String?
+
+    var id: UUID { projectID }
+}
+
+struct PatchAutoApplyRetryRequest: Identifiable, Equatable {
+    let projectID: UUID
+    let projectName: String
+    let message: String
+
+    var id: UUID { projectID }
+}
+
 enum PatchAutoApplyPreferences {
     private static func enabledKey(_ id: UUID) -> String {
         "patch.auto_apply.enabled.\(id.uuidString)"
