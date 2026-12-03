@@ -674,3 +674,12 @@
 "patch.auto_apply_safe" = "Chế độ an toàn (đề xuất)";
 "patch.auto_apply_overwrite" = "Chế độ ghi đè tự động";
 "patch.auto_apply_footer" = "Khi bật, 3105 sẽ kiểm tra patch này mỗi khi mở ứng dụng. Chế độ an toàn chỉ áp dụng lại khi file đích khớp bản gốc đã sao lưu hoặc bị xóa. Các thay đổi khác cần người dùng quyết định.";
+
+"patch.auto_apply_home_title" = "Trạng thái áp dụng Patch tự động";
+"patch.auto_apply_checking" = "Đang kiểm tra";
+"patch.auto_apply_applying" = "Đang áp dụng";
+"patch.auto_apply_applied" = "Đã áp dụng";
+"patch.auto_apply_failed" = "Áp dụng thất bại";
+"patch.auto_apply_failed_title" = "Tự động áp dụng Patch thất bại";
+"patch.auto_apply_failed_message" = "Không thể tự động áp dụng patch %@. Chi tiết: %@. Bạn có muốn thử lại bằng cách khôi phục các file gốc đã sao lưu và tạo giao dịch patch mới không?";
+"patch.auto_apply_retry" = "Có, thử lại";
