@@ -163,6 +163,36 @@ struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
     let state: PatchAutoApplyTargetState
 }
 
+enum PatchAutoApplyPreferences {
+    private static func enabledKey(_ id: UUID) -> String {
+        "patch.auto_apply.enabled.\(id.uuidString)"
+    }
+
+    private static func modeKey(_ id: UUID) -> String {
+        "patch.auto_apply.mode.\(id.uuidString)"
+    }
+
+    static func isEnabled(for projectID: UUID) -> Bool {
+        UserDefaults.standard.bool(forKey: enabledKey(projectID))
+    }
+
+    static func setEnabled(_ enabled: Bool, for projectID: UUID) {
+        UserDefaults.standard.set(enabled, forKey: enabledKey(projectID))
+    }
+
+    static func mode(for projectID: UUID) -> PatchAutoApplyMode {
+        guard let rawValue = UserDefaults.standard.string(forKey: modeKey(projectID)),
+              let mode = PatchAutoApplyMode(rawValue: rawValue) else {
+            return .safe
+        }
+        return mode
+    }
+
+    static func setMode(_ mode: PatchAutoApplyMode, for projectID: UUID) {
+        UserDefaults.standard.set(mode.rawValue, forKey: modeKey(projectID))
+    }
+}
+
 struct PatchAutoApplyInspection: Equatable {
     let targets: [PatchAutoApplyTargetStatus]
 
