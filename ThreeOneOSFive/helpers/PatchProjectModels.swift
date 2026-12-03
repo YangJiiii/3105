@@ -144,6 +144,43 @@ enum PatchProjectAccessPolicy {
     }
 }
 
+enum PatchAutoApplyMode: String, Codable, CaseIterable {
+    case safe
+    case overwrite
+}
+
+enum PatchAutoApplyTargetState: String, Codable {
+    case patched
+    case original
+    case missing
+    case modified
+}
+
+struct PatchAutoApplyTargetStatus: Equatable, Identifiable {
+    var id: String { bundleID + "/" + relativePath }
+    let bundleID: String
+    let relativePath: String
+    let state: PatchAutoApplyTargetState
+}
+
+struct PatchAutoApplyInspection: Equatable {
+    let targets: [PatchAutoApplyTargetStatus]
+
+    var needsReapply: Bool {
+        targets.contains { $0.state != .patched }
+    }
+
+    var hasUnexpectedChanges: Bool {
+        targets.contains { $0.state == .modified }
+    }
+
+    var isRestoredOrMissingOnly: Bool {
+        !targets.isEmpty && targets.allSatisfy {
+            $0.state == .patched || $0.state == .original || $0.state == .missing
+        }
+    }
+}
+
 struct PatchPackageSummary: Equatable, Identifiable {
     var id: UUID { packageID }
     let packageID: UUID
