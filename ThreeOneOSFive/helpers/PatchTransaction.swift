@@ -489,6 +489,59 @@ enum PatchTransaction {
         }
     }
 
+    static func inspectAutoApply(
+        receipt: PatchTransactionReceipt,
+        containerResolver: (String) throws -> URL,
+        fileManager: FileManager = .default
+    ) throws -> PatchAutoApplyInspection {
+        do {
+            let journal = try activeJournal(for: receipt)
+            guard journal.status == .applied else {
+                throw PatchPackageError.resetFailed
+            }
+            let roots = try resolvedRoots(
+                journal: journal,
+                containerResolver: containerResolver
+            )
+            let resolved = try resolvedRecords(
+                journal.records,
+                transactionDirectory: receipt.journalURL.deletingLastPathComponent(),
+                roots: roots,
+                fileManager: fileManager
+            )
+            let targets = try resolved.map { item -> PatchAutoApplyTargetStatus in
+                let state: PatchAutoApplyTargetState
+                guard fileManager.fileExists(atPath: item.target.path) else {
+                    state = .missing
+                    return PatchAutoApplyTargetStatus(
+                        bundleID: item.record.bundleID,
+                        relativePath: item.record.relativePath,
+                        state: state
+                    )
+                }
+                let currentDigest = try digestFile(item.target)
+                if currentDigest == item.record.replacementDigest {
+                    state = .patched
+                } else if let originalDigest = item.record.originalDigest,
+                          currentDigest == originalDigest {
+                    state = .original
+                } else {
+                    state = .modified
+                }
+                return PatchAutoApplyTargetStatus(
+                    bundleID: item.record.bundleID,
+                    relativePath: item.record.relativePath,
+                    state: state
+                )
+            }
+            return PatchAutoApplyInspection(targets: targets)
+        } catch let error as PatchPackageError {
+            throw error
+        } catch {
+            throw PatchPackageError.resetFailed
+        }
+    }
+
     static func latestReceipt(
         projectID: UUID,
         backupRoot: URL,
