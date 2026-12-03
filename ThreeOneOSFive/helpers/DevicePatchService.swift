@@ -1,7 +1,7 @@
 import Foundation
 
 enum DevicePatchService {
-    static func apply(project: PatchProject) throws -> PatchTransactionReceipt {
+    static func apply(\n        project: PatchProject,\n        progress: ((Int, Int) -> Void)? = nil\n    ) throws -> PatchTransactionReceipt {
         let bundleIDs = orderedBundleIdentifiers(in: project)
         return try withResolvedContainers(bundleIDs: bundleIDs) { roots in
             try PatchTransaction.apply(
@@ -12,7 +12,8 @@ enum DevicePatchService {
                         throw PatchPackageError.targetAppUnavailable(bundleID)
                     }
                     return root
-                }
+                },
+                beforeWrite: { index in progress?(index, project.rules.count) }
             )
         }
     }
@@ -53,7 +54,8 @@ enum DevicePatchService {
 
     static func resetToAppliedState(
         receipt: PatchTransactionReceipt,
-        project: PatchProject
+        project: PatchProject,
+        progress: ((Int, Int) -> Void)? = nil
     ) throws {
         let bundleIDs = try PatchTransaction.requiredBundleIdentifiers(for: receipt)
         try withResolvedContainers(bundleIDs: bundleIDs) { roots in
@@ -65,7 +67,8 @@ enum DevicePatchService {
                         throw PatchPackageError.targetAppUnavailable(bundleID)
                     }
                     return root
-                }
+                },
+                beforeWrite: { index in progress?(index, project.rules.count) }
             )
         }
     }
