@@ -135,7 +135,7 @@ final class PatchProjectStore: ObservableObject {
                             receipt: receipt,
                             project: project,
                             progress: { index, total in
-                                let value = total > 0 ? Double(index + 1) / Double(total) : 1
+                                let value = total > 0 ? Double(index) / Double(total) : 1
                                 Task { @MainActor [weak self] in
                                     self?.setAutomaticPatchStatus(
                                         projectID: item.id,
