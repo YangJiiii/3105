@@ -667,3 +667,10 @@
 "settings.developer_mode_footer" = "Chế độ nhà phát triển thêm mục Tệp vào thanh điều hướng chính. Tệp có thể duyệt và chỉnh sửa container ứng dụng.";
 "wallpaper.package_details" = "Chi tiết gói";
 "wallpaper.package_files" = "%lld tệp";
+
+"patch.auto_apply_section" = "Tự động áp dụng lại Patch";
+"patch.auto_apply" = "Tự động áp dụng lại khi mở app";
+"patch.auto_apply_mode" = "Khi file đích thay đổi";
+"patch.auto_apply_safe" = "Chế độ an toàn (đề xuất)";
+"patch.auto_apply_overwrite" = "Chế độ ghi đè tự động";
+"patch.auto_apply_footer" = "Khi bật, 3105 sẽ kiểm tra patch này mỗi khi mở ứng dụng. Chế độ an toàn chỉ áp dụng lại khi file đích khớp bản gốc đã sao lưu hoặc bị xóa. Các thay đổi khác cần người dùng quyết định.";
