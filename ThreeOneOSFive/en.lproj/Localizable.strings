@@ -674,3 +674,12 @@
 "patch.auto_apply_safe" = "Safe mode (recommended)";
 "patch.auto_apply_overwrite" = "Automatic overwrite";
 "patch.auto_apply_footer" = "When enabled, 3105 checks this patch when it opens. Safe mode only reapplies when target files match the original backup or are missing. Other changes require your decision.";
+
+"patch.auto_apply_home_title" = "Automatic Patch Status";
+"patch.auto_apply_checking" = "Checking";
+"patch.auto_apply_applying" = "Applying";
+"patch.auto_apply_applied" = "Applied";
+"patch.auto_apply_failed" = "Failed";
+"patch.auto_apply_failed_title" = "Automatic Patch Failed";
+"patch.auto_apply_failed_message" = "%@ could not be automatically applied. Details: %@. Do you want to retry by restoring the recorded original files and creating a fresh patch transaction?";
+"patch.auto_apply_retry" = "Yes, retry";
