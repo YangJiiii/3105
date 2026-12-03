@@ -665,7 +665,7 @@ private struct PatchProjectDetailView: View {
     @State private var restoreChangedPaths: [String] = []
     @State private var isWorking = false
     @State private var actionAlert: PatchStoreAlert?
-    @State private var shareRequest: PatchShareRequest?
+    @State private var shareRequest: PatchShareRequest?\n    @State private var autoApplyEnabled = false\n    @State private var autoApplyMode: PatchAutoApplyMode = .safe
 
     private var item: PatchLibraryItem? {
         store.items.first(where: { $0.id == projectID })
@@ -828,7 +828,36 @@ private struct PatchProjectDetailView: View {
                 } footer: {
                     Text(language.text("patch.apply_footer"))
                 }
+
+                Section {
+                    Toggle(language.text("patch.auto_apply"), isOn: $autoApplyEnabled)
+                        .onChange(of: autoApplyEnabled) { enabled in
+                            PatchAutoApplyPreferences.setEnabled(enabled, for: projectID)
+                        }
+                    if autoApplyEnabled {
+                        Picker(
+                            language.text("patch.auto_apply_mode"),
+                            selection: $autoApplyMode
+                        ) {
+                            Text(language.text("patch.auto_apply_safe"))
+                                .tag(PatchAutoApplyMode.safe)
+                            Text(language.text("patch.auto_apply_overwrite"))
+                                .tag(PatchAutoApplyMode.overwrite)
+                        }
+                        .onChange(of: autoApplyMode) { mode in
+                            PatchAutoApplyPreferences.setMode(mode, for: projectID)
+                        }
+                    }
+                } header: {
+                    Text(language.text("patch.auto_apply_section"))
+                } footer: {
+                    Text(language.text("patch.auto_apply_footer"))
+                }
             }
+        }
+        .onAppear {
+            autoApplyEnabled = PatchAutoApplyPreferences.isEnabled(for: projectID)
+            autoApplyMode = PatchAutoApplyPreferences.mode(for: projectID)
         }
         .listStyle(.insetGrouped)
         .navigationTitle(item?.project?.name ?? language.text("patch.title"))
